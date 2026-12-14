@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barbería Demo · DAYA Code Zitácuaro</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+    :root {--bg: #0b0f17; --card: #131b29; --card-2: #192436; --input: #1e293b;--primary: #f59e0b; --primary-hover: #d97706; --success: #10b981;--info: #38bdf8; --danger: #ef4444; --text: #f8fafc;--muted: #94a3b8; --border: #2c3a4f;}
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header { background: linear-gradient(135deg,#1f1409 0%,#131b29 55%,#0f172a 100%); border-bottom: 3px solid var(--primary); padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    header h1 { margin: 0; font-size: 1.45rem; color: var(--primary); }
+    header p { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .date-bar { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; }
+    .date-bar input[type="date"] { padding: 6px 10px; background: var(--input); border: 1px solid #475569; color: var(--text); border-radius: 7px; }
+    .tabs { display: flex; background: #090d14; border-bottom: 1px solid var(--border); overflow-x: auto; }
+    .tab-btn { flex: 1; padding: 14px 16px; background: none; border: none; color: var(--muted); font-weight: 700; cursor: pointer; border-bottom: 3px solid transparent; }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: rgba(245,158,11,0.09); }
+    .container { max-width: 1220px; margin: 22px auto; padding: 0 16px; }
+    .tab-panel { display: none; } .tab-panel.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit,minmax(340px,1fr)); gap: 18px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+    .card h2 { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); font-size: 1.1rem; }
+    .form-group { margin-bottom: 13px; }
+    label { display: block; margin-bottom: 5px; font-size: 0.85rem; color: #cbd5e1; font-weight: 600; }
+    input, select, textarea { width: 100%; padding: 10px 12px; background: var(--input); border: 1px solid #475569; color: var(--text); border-radius: 8px; font-family: inherit;}
+    .btn { padding: 10px 14px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; width: 100%; text-align:center; transition: 0.15s;}
+    .btn-primary { background: var(--primary); color: #111827; }
+    .btn-primary:hover { background: var(--primary-hover); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; width: auto; padding: 6px 10px; }
+    .item-row { display: flex; justify-content: space-between; align-items: center; background: var(--card-2); border: 1px solid var(--border); padding: 10px; border-radius: 8px; margin-bottom: 8px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; font-size: 0.88rem; }
+    th { color: var(--muted); background: rgba(9,13,20,0.7); }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    th.num { text-align: right; }
+    .hidden { display: none !important; }
+    .login-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+    .login-card { background: var(--card); border: 2px solid var(--primary); border-radius: 16px; padding: 32px; max-width: 420px; width: 100%; }
+    .msg-box { padding: 10px; border-radius: 8px; margin-bottom: 14px; display: none; font-size:0.88rem;}
+    .msg-error { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid var(--danger); }
+    .badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; background: rgba(16,185,129,0.18); color: var(--success); }
+</style>
+</head>
+<body>
+
+<div id="vista-login" class="login-wrap">
+    <div class="login-card">
+        <h1 style="text-align:center; color:var(--primary);">💈 Mi Barbería</h1>
+        <p style="text-align:center; color:var(--muted); margin-bottom:20px;">Agenda y Control de Citas</p>
+        <div id="msg-login" class="msg-box"></div>
+        <div class="form-group"><label>Email:</label><input type="email" id="login-email"></div>
+        <div class="form-group"><label>Contraseña:</label><input type="password" id="login-password"></div>
+        <button class="btn btn-primary" onclick="hacerLogin()">Entrar</button>
+    </div>
+</div>
+
+<div id="vista-app" class="hidden">
+    <header>
+        <div>
+            <h1>💈 Agenda del Día</h1>
+            <p id="header-negocio">Cargando...</p>
+        </div>
+        <div class="date-bar">
+            <input type="date" id="fecha-operacion" onchange="cambiarFechaOperacion()">
+            <button class="btn btn-danger" onclick="cerrarSesion()">Salir</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <div id="loading-app" style="text-align:center; padding:60px; color:var(--muted);">Cargando datos...</div>
+
+        <div class="grid-2">
+            <!-- AGENDAR CITA -->
+            <div class="card">
+                <h2>➕ Nueva Cita / Venta</h2>
+                <div class="form-group">
+                    <label>Nombre del Cliente:</label>
+                    <input type="text" id="cita-cliente" placeholder="Ej. Juan Pérez">
+                </div>
+                <div class="grid-2" style="grid-template-columns: 1fr 1fr;">
+                    <div class="form-group">
+                        <label>Hora de la Cita:</label>
+                        <input type="time" id="cita-hora">
+                    </div>
+                    <div class="form-group">
+                        <label>Teléfono (Opcional):</label>
+                        <input type="tel" id="cita-telefono" placeholder="715...">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Servicio:</label>
+                    <select id="cita-servicio">
+                        <option value="Corte de Cabello|150">Corte de Cabello - $150</option>
+                        <option value="Corte y Barba|220">Corte y Barba - $220</option>
+                        <option value="Arreglo de Barba|80">Arreglo de Barba - $80</option>
+                        <option value="Tinte|350">Tinte - $350</option>
+                        <option value="Manicure|120">Manicure - $120</option>
+                        <option value="Peinado / Maquillaje|400">Peinado / Maquillaje - $400</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Notas (Ej. "Trae referencia de foto"):</label>
+                    <input type="text" id="cita-notas">
+                </div>
+                <button class="btn btn-primary" onclick="guardarCita()">✅ Agendar Cita</button>
+            </div>
+
+            <!-- CITAS AGENDADAS -->
+            <div class="card">
+                <h2>📋 Citas de Hoy</h2>
+                <div id="lista-citas">
+                    <div style="color:var(--muted);">No hay citas agendadas.</div>
+                </div>
+                
+                <div class="item-row" style="margin-top:20px; background:var(--primary); color:#111;">
+                    <strong>Ingresos del día:</strong>
+                    <strong id="total-citas" style="font-size:1.2rem;">$0.00</strong>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+// ⚠️ PON AQUÍ TUS LLAVES DE SUPABASE
+const SUPABASE_URL = 'PEGA_AQUI_TU_PROJECT_URL';
+const SUPABASE_ANON_KEY = 'PEGA_AQUI_TU_ANON_KEY';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let businessId = null;
+let currentDay = null;
+let citasHoy = [];
+const $ = id => document.getElementById(id);
+const hoy = () => new Date().toISOString().split('T')[0];
+const money = n => `$${(Number(n)||0).toFixed(2)}`;
+
+function mostrarMsg(txt) { const box = $('msg-login'); box.textContent = txt; box.style.display = 'block'; box.className = 'msg-box msg-error'; }
+
+async function hacerLogin() {
+    const email = $('login-email').value.trim(); const pass = $('login-password').value;
+    if (!email || !pass) return mostrarMsg('Llena los datos');
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+    if (error) return mostrarMsg(error.message);
+    await entrarApp(data.user);
+}
+
+async function entrarApp(user) {
+    const { data: profile, error } = await sb.from('profiles').select('business_id, businesses(name)').eq('id', user.id).single();
+    if (error || !profile) return mostrarMsg('Error cargando perfil.');
+    businessId = profile.business_id;
+    $('header-negocio').textContent = profile.businesses?.name || 'Mi Negocio';
+    $('vista-login').classList.add('hidden'); $('vista-app').classList.remove('hidden');
+    $('fecha-operacion').value = hoy();
+    await cargarDia(hoy());
+}
+
+async function cerrarSesion() { await sb.auth.signOut(); location.reload(); }
+
+async function cargarDia(fecha) {
+    $('loading-app').style.display = 'block';
+    let { data, error } = await sb.from('days').select('*').eq('business_id', businessId).eq('date', fecha).maybeSingle();
+    if (!data) {
+        const ins = await sb.from('days').insert({ business_id: businessId, date: fecha }).select().single();
+        data = ins.data;
+    }
+    currentDay = data; await recargarCitas(); $('loading-app').style.display = 'none';
+}
+
+async function recargarCitas() {
+    const { data } = await sb.from('orders').select('*').eq('day_id', currentDay.id).order('hora');
+    citasHoy = data || [];
+    renderCitas();
+}
+
+async function cambiarFechaOperacion() { await cargarDia($('fecha-operacion').value || hoy()); }
+
+async function guardarCita() {
+    const cliente = $('cita-cliente').value.trim();
+    const hora = $('cita-hora').value;
+    const tel = $('cita-telefono').value.trim();
+    const notas = $('cita-notas').value.trim();
+    const servicioVal = $('cita-servicio').value.split('|');
+    const servicio = servicioVal[0];
+    const precio = parseFloat(servicioVal[1]);
+
+    if (!cliente || !hora) return alert('Falta el nombre o la hora');
+
+    const { error } = await sb.from('orders').insert({
+        day_id: currentDay.id, folio: Date.now().toString(), hora: hora, cliente: cliente, pago: "Efectivo", 
+        total: precio, subtotal: precio, notas: notas + (tel ? ` | Tel: ${tel}` : ''),
+        items: [{ nombre: servicio, cantidad: 1, subtotal: precio }]
+    });
+
+    if (error) return alert('Error: ' + error.message);
+    
+    $('cita-cliente').value = ''; $('cita-hora').value = ''; $('cita-telefono').value = ''; $('cita-notas').value = '';
+    await recargarCitas();
+}
+
+async function eliminarCita(id) {
+    if(!confirm('¿Eliminar esta cita?')) return;
+    await sb.from('orders').delete().eq('id', id);
+    await recargarCitas();
+}
+
+function renderCitas() {
+    let total = 0;
+    if (!citasHoy.length) {
+        $('lista-citas').innerHTML = '<div style="color:var(--muted);">No hay citas agendadas.</div>';
+        $('total-citas').textContent = '$0.00';
+        return;
+    }
+
+    $('lista-citas').innerHTML = citasHoy.map(c => {
+        total += Number(c.total);
+        const servicio = c.items[0]?.nombre || 'Servicio';
+        return `
+            <div class="item-row" style="align-items: flex-start;">
+                <div>
+                    <div style="font-size: 1.1rem; font-weight: bold; color: var(--primary);">🕒 ${c.hora}</div>
+                    <div style="font-weight: bold;">${c.cliente}</div>
+                    <div style="font-size: 0.85rem; color: var(--muted);">${servicio} - ${money(c.total)}</div>
+                    ${c.notas ? `<div style="font-size: 0.8rem; color: var(--info); margin-top:4px;">📝 ${c.notas}</div>` : ''}
+                </div>
+                <button class="btn btn-danger" onclick="eliminarCita('${c.id}')">✕</button>
+            </div>
+        `;
+    }).join('');
+
+    $('total-citas').textContent = money(total);
+}
+
+(async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) await entrarApp(session.user);
+})();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#0b1220;color:#f5c542;text-align:center;padding:10px 12px;font:600 14px system-ui,sans-serif;border-top:2px solid #f5c542">Barbería Demo · DAYA Code · Zitácuaro · Datos de ejemplo · <a href="https://wa.me/5217141080498" style="color:#fff;text-decoration:underline">Cotizaciones por WhatsApp 714 108 0498</a></div></body>
+</html>
